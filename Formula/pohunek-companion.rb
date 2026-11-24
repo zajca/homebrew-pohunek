@@ -7,8 +7,8 @@
 class PohunekCompanion < Formula
   desc "Desktop sidebar companion for supervising pohunek sessions"
   homepage "https://github.com/pohunekd/pohunek-companion"
-  url "https://github.com/pohunekd/pohunek-companion/releases/download/v0.1.9/pohunek-companion-0.1.9-aarch64-apple-darwin.tar.gz"
-  sha256 "d9bdf4fddeba0ebe997c3eb6a80f44bdde80b9936545868f4009a232fa743b9f"
+  url "https://github.com/pohunekd/pohunek-companion/releases/download/v0.1.10/pohunek-companion-0.1.10-aarch64-apple-darwin.tar.gz"
+  sha256 "71571071a793e44f5bc0a4a2e9d5c572e3be6bb8606c629201b69cde86a563fd"
   license "MIT"
 
   livecheck do
