@@ -7,8 +7,8 @@
 class Pohunek < Formula
   desc "CLI and daemon for supervising long-running AI coding sessions"
   homepage "https://github.com/zajca/pohunek"
-  url "https://github.com/zajca/pohunek/releases/download/v0.45.0/pohunek-daemon-0.45.0-aarch64-apple-darwin.tar.gz"
-  sha256 "5c558a7abe7e0327f6f0cde0718a8e857d438d364bf1b842ce2e15f45db871cc"
+  url "https://github.com/zajca/pohunek/releases/download/v0.44.0/pohunek-daemon-0.44.0-aarch64-apple-darwin.tar.gz"
+  sha256 "83221a4bcdf6fbea181e83910f50c682fc6050db193a39defbcbcfce052fbe19"
   license "MIT"
 
   livecheck do
