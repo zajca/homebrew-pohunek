@@ -26,6 +26,8 @@ on:
 
 permissions:
   contents: write
+  # `gh workflow run` below dispatches ci.yml, which needs actions: write.
+  actions: write
 
 # One group per formula, so that releases of different surfaces do not replace
 # each other while queued.
@@ -50,6 +52,11 @@ jobs:
     steps:
       - name: Check out the tap
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # This job pushes to main, so it always works on main: a manual run
+          # dispatched from another ref must not replay that ref's commits onto
+          # main, which the rebase in the push loop below would do.
+          ref: main
 
       - name: Update the formula
         run: |
@@ -81,10 +88,8 @@ jobs:
             scripts/bump "$FORMULA"
           fi
 
-      # A push made with GITHUB_TOKEN does not start other workflows, so the
-      # CI workflow does not run for the bump commit; run it manually when a
-      # check is wanted.
       - name: Commit and push
+        id: push
         run: |
           set -euo pipefail
           if git diff --quiet -- "Formula/$FORMULA.rb"; then
@@ -100,9 +105,58 @@ jobs:
           for attempt in 1 2 3; do
             git pull --rebase origin main
             if git push origin HEAD:main; then
+              # Read by the job that starts CI; see the artifact step below for
+              # why this travels as an artifact and not as a job output.
+              echo "changed=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             echo "push attempt $attempt failed"
           done
           echo "::error::could not push the bump commit"
           exit 1
+
+      # `needs.bump.outputs.<name>` of a matrix job is not an aggregate: it
+      # reports the leg that finished last, so it cannot tell whether *any*
+      # formula changed (a release dispatch changes one, the weekly run can
+      # change several, a no-op bump changes none). A per-formula artifact is
+      # aggregated by the download in the `ci` job below.
+      - name: Record the bumped formula
+        if: steps.push.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bump-changed-${{ matrix.formula }}
+          path: Formula/${{ matrix.formula }}.rb
+          retention-days: 1
+
+  # A push made with GITHUB_TOKEN does not start other workflows. A
+  # workflow_dispatch API call is the documented exception to that rule, so CI
+  # is started explicitly, once per bump run, and only when at least one formula
+  # changed. The dispatch runs after the push, so `--ref main` resolves to the
+  # commit(s) this run just pushed. Runs only when every bump leg succeeded (the
+  # default `needs` gate); a red bump run needs a human anyway.
+  ci:
+    name: ci
+    needs: bump
+    runs-on: ubuntu-latest
+    steps:
+      # Downloads nothing, successfully, when this run changed no formula.
+      - name: Collect the formulas this run changed
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bump-changed-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/bump-changed
+
+      - name: Start CI for the pushed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          changed="$RUNNER_TEMP/bump-changed"
+          if [ ! -d "$changed" ] || [ -z "$(ls -A "$changed")" ]; then
+            echo "no formula changed in this run; not starting CI"
+            exit 0
+          fi
+          echo "formulas changed in this run:"
+          ls -1 "$changed"
+          gh workflow run ci.yml --ref main --repo "$GITHUB_REPOSITORY"
